@@ -32,7 +32,8 @@ async function configureAudioSession() {
   });
 }
 
-export function AudioPlayer({ uri, title, size = 0, onReady, onError }) {
+export function AudioPlayer({ source, uri, title, size = 0, onReady, onError }) {
+  const streamSource = source || (uri ? { uri } : null);
   const soundRef = useRef(null);
   const trackWidthRef = useRef(0);
   const [loading, setLoading] = useState(true);
@@ -62,11 +63,12 @@ export function AudioPlayer({ uri, title, size = 0, onReady, onError }) {
     let sound = null;
 
     (async () => {
+      if (!streamSource?.uri) return;
       try {
         await configureAudioSession();
         const created = await Audio.Sound.createAsync(
-          { uri },
-          { shouldPlay: true, progressUpdateIntervalMillis: 500 },
+          streamSource,
+          { shouldPlay: false, progressUpdateIntervalMillis: 500 },
           onPlaybackStatus
         );
         if (!mounted) {
@@ -92,7 +94,7 @@ export function AudioPlayer({ uri, title, size = 0, onReady, onError }) {
         sound.unloadAsync().catch(() => {});
       }
     };
-  }, [uri, onPlaybackStatus, onReady, onError]);
+  }, [streamSource, onPlaybackStatus, onReady, onError]);
 
   const togglePlayback = async () => {
     const sound = soundRef.current;

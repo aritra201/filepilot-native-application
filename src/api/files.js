@@ -76,10 +76,30 @@ export const filesApi = {
     if (token) params.set('access_token', token);
     return `${API_BASE}/servers/${serverId}/files/download?${params.toString()}`;
   },
-  async streamPreviewUrl(serverId, path) {
+  async buildStreamUrl(serverId, path) {
     const token = await getAccessToken();
     const params = new URLSearchParams({ path });
     if (token) params.set('access_token', token);
     return `${API_BASE}/servers/${serverId}/files/stream?${params.toString()}`;
+  },
+  async buildStreamSource(serverId, path, name = '') {
+    const token = await getAccessToken();
+    const uri = await this.buildStreamUrl(serverId, path);
+    const ext = (name || path).split('.').pop()?.toLowerCase() || '';
+    const source = {
+      uri,
+      headers: token ? { Authorization: `Bearer ${token}` } : undefined,
+    };
+    if (ext === 'mp4' || ext === 'm4v') {
+      source.overrideFileExtensionAndroid = 'mp4';
+    } else if (ext === 'm4a') {
+      source.overrideFileExtensionAndroid = 'm4a';
+    } else if (ext === 'mp3') {
+      source.overrideFileExtensionAndroid = 'mp3';
+    }
+    return source;
+  },
+  async streamPreviewUrl(serverId, path) {
+    return this.buildStreamUrl(serverId, path);
   },
 };

@@ -8,16 +8,15 @@ import {
   Text,
   View,
 } from 'react-native';
-import { ResizeMode, Video } from 'expo-av';
 import { WebView } from 'react-native-webview';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Download, X } from 'lucide-react-native';
-import { api } from '../../api/client';
+import { api, apiErrorMessage } from '../../api/client';
 import { filesApi } from '../../api/files';
-import { apiErrorMessage } from '../../api/client';
 import { useResponsive } from '../../hooks/useResponsive';
 import { previewKind } from '../../utils/fileTypes';
 import { AudioPlayer } from './AudioPlayer';
+import { StreamVideoPlayer } from './StreamVideoPlayer';
 import { PageSpinner } from '../ui/Spinner';
 import { colors } from '../../theme/colors';
 import { layout } from '../../theme/spacing';
@@ -28,6 +27,7 @@ export function PreviewModal({ visible, serverId, entry, onClose, onDownload }) 
   const insets = useSafeAreaInsets();
   const { isPhone } = useResponsive();
   const [mediaUrl, setMediaUrl] = useState(null);
+  const [audioSource, setAudioSource] = useState(null);
   const [textContent, setTextContent] = useState('');
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(false);
@@ -42,13 +42,23 @@ export function PreviewModal({ visible, serverId, entry, onClose, onDownload }) 
     setLoading(true);
     setError('');
     setMediaUrl(null);
+    setAudioSource(null);
     setTextContent('');
 
     (async () => {
       try {
         if (usesDirectStream || kind === 'image' || kind === 'pdf') {
-          const url = await filesApi.streamPreviewUrl(serverId, entry.path);
+          const url = await filesApi.buildStreamUrl(serverId, entry.path);
           if (!cancelled) setMediaUrl(url);
+
+          if (kind === 'audio') {
+            const source = await filesApi.buildStreamSource(serverId, entry.path, entry.name);
+            if (!cancelled) setAudioSource(source);
+          }
+
+          if (kind !== 'video' && kind !== 'audio' && !cancelled) {
+            setLoading(false);
+          }
           return;
         }
 
@@ -63,7 +73,7 @@ export function PreviewModal({ visible, serverId, entry, onClose, onDownload }) 
       } catch (err) {
         if (!cancelled) setError(apiErrorMessage(err, 'Could not load preview'));
       } finally {
-        if (!cancelled) setLoading(false);
+        if (!cancelled && kind !== 'video' && kind !== 'audio') setLoading(false);
       }
     })();
 
@@ -116,31 +126,36 @@ export function PreviewModal({ visible, serverId, entry, onClose, onDownload }) 
         </View>
 
         <View style={[styles.body, isVideoPreview && styles.bodyVideo]}>
-          {loading && !mediaUrl && !textContent && <PageSpinner />}
+          {loading && !textContent && !error && (kind !== 'video' || !mediaUrl) && (kind !== 'audio' || !audioSource) ? (
+            <PageSpinner />
+          ) : null}
           {error ? <Text style={styles.error}>{error}</Text> : null}
 
           {mediaUrl && kind === 'image' && (
             <Image source={{ uri: mediaUrl }} style={styles.image} resizeMode="contain" />
           )}
 
-          {mediaUrl && kind === 'video' && (
-            <Video
-              source={{ uri: mediaUrl }}
-              style={styles.media}
-              useNativeControls
-              resizeMode={ResizeMode.CONTAIN}
-              shouldPlay
-              onLoad={() => setLoading(false)}
-              onError={() => {
-                setLoading(false);
-                setError('Could not play video');
-              }}
-            />
+          {mediaUrl && kind === 'video' && !error && (
+            <View style={styles.mediaWrap}>
+              {loading ? (
+                <View style={styles.mediaLoading}>
+                  <PageSpinner />
+                </View>
+              ) : null}
+              <StreamVideoPlayer
+                url={mediaUrl}
+                onReady={() => setLoading(false)}
+                onError={() => {
+                  setLoading(false);
+                  setError('Could not play video. Try Download, or check that the backend is updated.');
+                }}
+              />
+            </View>
           )}
 
-          {mediaUrl && kind === 'audio' && (
+          {audioSource && kind === 'audio' && (
             <AudioPlayer
-              uri={mediaUrl}
+              source={audioSource}
               title={entry.name}
               size={entry.size || 0}
               onReady={() => setLoading(false)}
@@ -234,9 +249,16 @@ const styles = StyleSheet.create({
     width: '100%',
     height: '100%',
   },
-  media: {
+  mediaWrap: {
     flex: 1,
     width: '100%',
+  },
+  mediaLoading: {
+    ...StyleSheet.absoluteFillObject,
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: 'rgba(0,0,0,0.35)',
+    zIndex: 1,
   },
   webview: {
     flex: 1,
