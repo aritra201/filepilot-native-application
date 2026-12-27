@@ -2,7 +2,7 @@ import axios from 'axios';
 import * as SecureStore from 'expo-secure-store';
 import { useUiStore } from '../store/uiStore';
 
-export const API_BASE = process.env.EXPO_PUBLIC_API_URL || 'http://10.0.2.2:3000/api/v1';
+export const API_BASE = process.env.EXPO_PUBLIC_API_URL || 'https://file-pilot-backend.aritra.online/api/v1';
 
 const TOKEN_KEY = 'fp_access_token';
 const REFRESH_KEY = 'fp_refresh_token';
