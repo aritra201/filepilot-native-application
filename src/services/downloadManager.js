@@ -7,6 +7,7 @@ import { useUiStore } from '../store/uiStore';
 import { clearPersistedDownload, persistActiveDownloads } from '../utils/downloadPersistence';
 import { clearDownloadStorage, getDownloadLocalPath, getStoredBytes } from '../utils/downloadStorage';
 import { TransferSpeedTracker } from '../utils/transferSpeed';
+import { validateDownloadResult } from '../utils/downloadValidation';
 
 const activeResumables = new Map();
 const abortReasons = new Map();
@@ -153,13 +154,32 @@ async function runDownload(id, serverId, path, name, size) {
     activeResumables.set(id, resumable);
 
     const result = await resumable.downloadAsync();
-    if (!result?.uri) throw new Error('Download failed');
+
+    // P1 #12: a local URI does not mean success — HTTP error bodies are
+    // written to the destination file too. Validate status (and size when
+    // known) and discard error-body files instead of marking them done.
+    const info = result?.uri
+      ? await FileSystem.getInfoAsync(result.uri).catch(() => null)
+      : null;
+    const validation = validateDownloadResult(result, {
+      expectedSize: size,
+      actualSize: info?.size ?? null,
+    });
+    if (!validation.ok) {
+      if (result?.uri) {
+        await FileSystem.deleteAsync(result.uri, { idempotent: true }).catch(
+          () => {}
+        );
+      }
+      const err = new Error(validation.message);
+      err.status = validation.status;
+      throw err;
+    }
 
     clearSpeedTracker(id);
     abortReasons.delete(id);
 
-    const info = await FileSystem.getInfoAsync(result.uri);
-    const finalSize = info.size || size;
+    const finalSize = info?.size || size;
 
     updateDownload(id, {
       status: 'done',
@@ -204,7 +224,7 @@ async function runDownload(id, serverId, path, name, size) {
     const stillTracked = useUiStore.getState().downloads.some((item) => item.id === id);
     if (!stillTracked) return;
 
-    const stored = await getStoredBytes(id, name);
+    const stored = err?.status ? 0 : await getStoredBytes(id, name);
     if (stored > 0) {
       const progress = size > 0 ? Math.min(100, Math.round((stored / size) * 100)) : 0;
       updateDownload(id, {
