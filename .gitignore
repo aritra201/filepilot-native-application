@@ -44,4 +44,3 @@ yarn-error.*
 
 .env.example
 
-package-lock.json

@@ -1,6 +1,6 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useEffect, useRef } from 'react';
 import { ActivityIndicator, Pressable, StyleSheet, Text, View } from 'react-native';
-import { Audio, InterruptionModeAndroid, InterruptionModeIOS } from 'expo-av';
+import { setAudioModeAsync, useAudioPlayer, useAudioPlayerStatus } from 'expo-audio';
 import { Music2, Pause, Play } from 'lucide-react-native';
 import { formatBytes } from '../../utils/format';
 import { colors } from '../../theme/colors';
@@ -21,95 +21,64 @@ function displayTitle(name) {
 }
 
 async function configureAudioSession() {
-  await Audio.setAudioModeAsync({
-    allowsRecordingIOS: false,
-    playsInSilentModeIOS: true,
-    staysActiveInBackground: true,
-    interruptionModeIOS: InterruptionModeIOS.DuckOthers,
-    interruptionModeAndroid: InterruptionModeAndroid.DuckOthers,
-    shouldDuckAndroid: true,
-    playThroughEarpieceAndroid: false,
+  await setAudioModeAsync({
+    allowsRecording: false,
+    playsInSilentMode: true,
+    shouldPlayInBackground: true,
+    // Lock-screen controls (required for sustained Android background
+    // playback) need an exclusive interruption mode in expo-audio, so the
+    // old expo-av DuckOthers behaviour cannot be kept alongside them.
+    interruptionMode: 'doNotMix',
+    shouldRouteThroughEarpiece: false,
   });
 }
 
 export function AudioPlayer({ source, uri, title, size = 0, onReady, onError }) {
   const streamSource = source || (uri ? { uri } : null);
-  const soundRef = useRef(null);
   const trackWidthRef = useRef(0);
-  const [loading, setLoading] = useState(true);
-  const [isPlaying, setIsPlaying] = useState(false);
-  const [positionMs, setPositionMs] = useState(0);
-  const [durationMs, setDurationMs] = useState(0);
+  const readyNotifiedRef = useRef(false);
+  const errorNotifiedRef = useRef(false);
 
-  const onPlaybackStatus = useCallback(
-    (status) => {
-      if (!status.isLoaded) {
-        if (status.error) onError?.('Could not play audio');
-        return;
-      }
-      setPositionMs(status.positionMillis ?? 0);
-      setDurationMs(status.durationMillis ?? 0);
-      setIsPlaying(status.isPlaying);
-      if (status.didJustFinish) {
-        setIsPlaying(false);
-        setPositionMs(status.durationMillis ?? 0);
-      }
-    },
-    [onError]
-  );
+  const player = useAudioPlayer(streamSource, { updateInterval: 500 });
+  const status = useAudioPlayerStatus(player);
+
+  const loading = !status.isLoaded && !status.error;
+  const isPlaying = status.playing;
+  const positionMs = (status.currentTime ?? 0) * 1000;
+  const durationMs = (status.duration ?? 0) * 1000;
 
   useEffect(() => {
-    let mounted = true;
-    let sound = null;
+    configureAudioSession().catch(() => {});
+  }, []);
 
-    (async () => {
-      if (!streamSource?.uri) return;
-      try {
-        await configureAudioSession();
-        const created = await Audio.Sound.createAsync(
-          streamSource,
-          { shouldPlay: false, progressUpdateIntervalMillis: 500 },
-          onPlaybackStatus
-        );
-        if (!mounted) {
-          await created.sound.unloadAsync();
-          return;
-        }
-        sound = created.sound;
-        soundRef.current = sound;
-        setLoading(false);
-        onReady?.();
-      } catch {
-        if (mounted) {
-          setLoading(false);
-          onError?.('Could not play audio');
-        }
-      }
-    })();
-
-    return () => {
-      mounted = false;
-      soundRef.current = null;
-      if (sound) {
-        sound.unloadAsync().catch(() => {});
-      }
-    };
-  }, [streamSource, onPlaybackStatus, onReady, onError]);
+  useEffect(() => {
+    if (status.isLoaded && !readyNotifiedRef.current) {
+      readyNotifiedRef.current = true;
+      onReady?.();
+    }
+    if (status.error && !errorNotifiedRef.current) {
+      errorNotifiedRef.current = true;
+      onError?.('Could not play audio');
+    }
+  }, [status.isLoaded, status.error, onReady, onError]);
 
   const togglePlayback = async () => {
-    const sound = soundRef.current;
-    if (!sound) return;
-    const status = await sound.getStatusAsync();
     if (!status.isLoaded) return;
-    if (status.isPlaying) await sound.pauseAsync();
-    else await sound.playAsync();
+    if (status.playing) {
+      player.pause();
+      return;
+    }
+    if (status.didJustFinish) {
+      await player.seekTo(0);
+    }
+    player.setActiveForLockScreen(true, { title: displayTitle(title) });
+    player.play();
   };
 
   const seekToRatio = async (ratio) => {
-    const sound = soundRef.current;
-    if (!sound || !durationMs) return;
+    if (!durationMs) return;
     const clamped = Math.min(1, Math.max(0, ratio));
-    await sound.setPositionAsync(clamped * durationMs);
+    await player.seekTo((clamped * durationMs) / 1000);
   };
 
   const progress = durationMs > 0 ? Math.min(1, positionMs / durationMs) : 0;

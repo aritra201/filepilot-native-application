@@ -24,7 +24,9 @@
       "supportsTablet": true,
       "bundleIdentifier": "com.filepilot.mobile",
       "infoPlist": {
-        "UIBackgroundModes": ["audio"]
+        "UIBackgroundModes": [
+          "audio"
+        ]
       }
     },
     "web": {
@@ -33,12 +35,17 @@
     "plugins": [
       "expo-secure-store",
       "expo-web-browser",
+      "expo-sharing",
+      "expo-status-bar",
       [
-        "expo-av",
+        "expo-audio",
         {
-          "microphonePermission": false
+          "microphonePermission": false,
+          "recordAudioAndroid": false,
+          "enableBackgroundPlayback": true
         }
-      ]
+      ],
+      "expo-asset"
     ]
   }
 }
