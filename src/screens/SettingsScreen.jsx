@@ -12,7 +12,7 @@ import { layout } from '../theme/spacing';
 import { initials } from '../utils/format';
 
 export function SettingsScreen() {
-  const { user } = useAuth();
+  const { user, logout } = useAuth();
   const setPageTitle = useUiStore((s) => s.setPageTitle);
   const { contentPadding } = useResponsive();
   const [current, setCurrent] = useState('');
@@ -74,6 +74,16 @@ export function SettingsScreen() {
           Update password
         </Button>
       </View>
+
+      <View style={[styles.card, styles.logoutCard]}>
+        <Text style={styles.cardTitle}>Session</Text>
+        <Text style={styles.logoutText}>
+          Sign out of this account on this device. Cached servers, files and transfers are cleared.
+        </Text>
+        <Button variant="danger" onPress={logout} style={styles.submit}>
+          Logout
+        </Button>
+      </View>
     </ScrollView>
   );
 }
@@ -122,4 +132,6 @@ const styles = StyleSheet.create({
   cardTitle: { fontSize: 18, fontWeight: '600', color: colors.onSurface, marginBottom: 16 },
   form: { gap: 16 },
   submit: { marginTop: 24, alignSelf: 'flex-start' },
+  logoutCard: { marginTop: 24 },
+  logoutText: { fontSize: 14, lineHeight: 20, color: colors.textMuted },
 });

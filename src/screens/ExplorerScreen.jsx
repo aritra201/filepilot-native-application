@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from 'react';
 import {
   FlatList,
   Pressable,
+  RefreshControl,
   StyleSheet,
   Text,
   TextInput,
@@ -26,7 +27,7 @@ import { ConfirmDialog } from '../components/ui/ConfirmDialog';
 import { EmptyState } from '../components/ui/EmptyState';
 import { Input } from '../components/ui/Input';
 import { AppModal } from '../components/ui/AppModal';
-import { PageSpinner } from '../components/ui/Spinner';
+import { CardListSkeleton } from '../components/ui/Skeleton';
 import { Breadcrumbs } from '../components/explorer/Breadcrumbs';
 import { ContextMenu } from '../components/explorer/ContextMenu';
 import { CopyMoveModal } from '../components/explorer/CopyMoveModal';
@@ -258,7 +259,7 @@ export function ExplorerScreen({ route, navigation }) {
         </View>
       </View>
 
-      {listing.isLoading && <PageSpinner />}
+      {listing.isLoading && <CardListSkeleton count={4} />}
       {listing.isError && (
         <View style={styles.errorBox}>
           <Text style={styles.error}>{apiErrorMessage(listing.error, 'Failed to load files')}</Text>
@@ -288,6 +289,15 @@ export function ExplorerScreen({ route, navigation }) {
           keyExtractor={(item) => item.path}
           renderItem={view === 'grid' ? renderGridItem : renderListItem}
           contentContainerStyle={[styles.list, { paddingBottom: 24 + trayInset }]}
+          refreshControl={
+            <RefreshControl
+              refreshing={listing.isRefetching}
+              onRefresh={() => listing.refetch()}
+              tintColor={colors.primaryContainer}
+              colors={[colors.primaryContainer]}
+              progressBackgroundColor={colors.surface}
+            />
+          }
         />
       )}
 

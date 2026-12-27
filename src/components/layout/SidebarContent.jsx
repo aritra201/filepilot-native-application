@@ -1,6 +1,7 @@
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { Cloud, LayoutDashboard, LogOut, Server, Settings, X } from 'lucide-react-native';
+import { LayoutDashboard, LogOut, Server, Settings, X } from 'lucide-react-native';
+import { Logo } from '../ui/Logo';
 import { useAuth } from '../../auth/AuthContext';
 import { useResponsive } from '../../hooks/useResponsive';
 import { colors } from '../../theme/colors';
@@ -30,9 +31,7 @@ export function SidebarContent({ navigation, state }) {
 
       <View style={styles.brandRow}>
         <View style={styles.brand}>
-          <View style={styles.brandIcon}>
-            <Cloud size={20} color={colors.primary} />
-          </View>
+          <Logo size={40} />
           <View style={styles.brandText}>
             <Text style={styles.brandTitle}>FilePilot</Text>
             <Text style={styles.brandSub}>Remote Manager</Text>

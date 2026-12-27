@@ -1,6 +1,9 @@
+import { Platform, StyleSheet, View } from 'react-native';
+import { createBottomTabNavigator } from '@react-navigation/bottom-tabs';
 import { createDrawerNavigator } from '@react-navigation/drawer';
 import { createNativeStackNavigator } from '@react-navigation/native-stack';
-import { View, StyleSheet } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { LayoutDashboard, Server, Settings } from 'lucide-react-native';
 import { SidebarContent } from '../components/layout/SidebarContent';
 import { ScreenShell } from '../components/layout/ScreenShell';
 import { TransferTrayStack } from '../components/explorer/TransferTrayStack';
@@ -15,6 +18,7 @@ import { SettingsScreen } from '../screens/SettingsScreen';
 
 const Drawer = createDrawerNavigator();
 const Stack = createNativeStackNavigator();
+const Tabs = createBottomTabNavigator();
 
 function ServersRoute(props) {
   return (
@@ -42,33 +46,63 @@ function SettingsRoute(props) {
 
 function ExplorerRoute(props) {
   return (
-    <ScreenShell navigation={props.navigation} showSearch>
+    <ScreenShell navigation={props.navigation} showSearch showBack>
       <ExplorerScreen {...props} />
     </ScreenShell>
   );
 }
 
-function DrawerNavigator() {
-  const { showPermanentDrawer, width } = useResponsive();
-  const drawerWidth = showPermanentDrawer
-    ? layout.sidebarWidth
-    : Math.min(layout.sidebarWidth, Math.round(width * 0.82));
+const TAB_ICONS = { Servers: Server, Dashboard: LayoutDashboard, Settings };
 
+/**
+ * Phone: native bottom tab bar (same three destinations as the web sidebar).
+ * Tablet/desktop: permanent drawer, matching the web layout.
+ */
+function PhoneTabs() {
+  const insets = useSafeAreaInsets();
+  return (
+    <Tabs.Navigator
+      screenOptions={({ route }) => ({
+        headerShown: false,
+        tabBarIcon: ({ color, size }) => {
+          const Icon = TAB_ICONS[route.name] || Server;
+          return <Icon size={size} color={color} />;
+        },
+        tabBarActiveTintColor: colors.primary,
+        tabBarInactiveTintColor: colors.textMuted,
+        tabBarLabelStyle: { fontSize: 11, fontWeight: '600' },
+        tabBarStyle: {
+          backgroundColor: colors.surface,
+          borderTopColor: colors.border,
+          height: 56 + insets.bottom,
+          paddingBottom: Math.max(insets.bottom, 8),
+          paddingTop: 6,
+        },
+        sceneStyle: { backgroundColor: colors.background },
+      })}
+    >
+      <Tabs.Screen name="Servers" component={ServersRoute} options={{ tabBarLabel: 'My Servers' }} />
+      <Tabs.Screen name="Dashboard" component={DashboardRoute} options={{ tabBarLabel: 'Storage' }} />
+      <Tabs.Screen name="Settings" component={SettingsRoute} />
+    </Tabs.Navigator>
+  );
+}
+
+function TabletDrawer() {
   return (
     <Drawer.Navigator
       drawerContent={(props) => <SidebarContent {...props} />}
       screenOptions={{
         headerShown: false,
-        drawerType: showPermanentDrawer ? 'permanent' : 'front',
+        drawerType: 'permanent',
         drawerStyle: {
-          width: drawerWidth,
+          width: layout.sidebarWidth,
           backgroundColor: colors.surface,
           borderRightColor: colors.border,
           borderRightWidth: 1,
         },
         overlayColor: colors.overlay,
-        swipeEnabled: !showPermanentDrawer,
-        swipeEdgeWidth: 48,
+        swipeEnabled: false,
         sceneContainerStyle: { backgroundColor: colors.background },
       }}
     >
@@ -79,11 +113,25 @@ function DrawerNavigator() {
   );
 }
 
+function MainNavigator() {
+  const { isPhone } = useResponsive();
+  return isPhone ? <PhoneTabs /> : <TabletDrawer />;
+}
+
 export function AppNavigator() {
   return (
     <View style={styles.appRoot}>
-      <Stack.Navigator screenOptions={{ headerShown: false, contentStyle: { backgroundColor: colors.background } }}>
-        <Stack.Screen name="Main" component={DrawerNavigator} />
+      <Stack.Navigator
+        screenOptions={{
+          headerShown: false,
+          contentStyle: { backgroundColor: colors.background },
+          // iOS swipe-back / Android predictive back feel for Explorer.
+          gestureEnabled: true,
+          fullScreenGestureEnabled: Platform.OS === 'ios',
+          animation: Platform.OS === 'ios' ? 'slide_from_right' : 'fade_from_bottom',
+        }}
+      >
+        <Stack.Screen name="Main" component={MainNavigator} />
         <Stack.Screen name="Explorer" component={ExplorerRoute} />
       </Stack.Navigator>
       <ReconnectModal />
@@ -93,7 +141,5 @@ export function AppNavigator() {
 }
 
 const styles = StyleSheet.create({
-  appRoot: {
-    flex: 1,
-  },
+  appRoot: { flex: 1 },
 });

@@ -40,6 +40,8 @@ export function Button({
     <Pressable
       onPress={onPress}
       disabled={disabled || loading}
+      android_ripple={{ color: 'rgba(255,255,255,0.18)' }}
+      accessibilityRole="button"
       style={({ pressed }) => [
         styles.base,
         {
@@ -65,6 +67,8 @@ const styles = StyleSheet.create({
     gap: 8,
     paddingHorizontal: 16,
     paddingVertical: 10,
+    minHeight: 44,
+    overflow: 'hidden',
     borderRadius: layout.radiusMd,
     borderWidth: 1,
   },

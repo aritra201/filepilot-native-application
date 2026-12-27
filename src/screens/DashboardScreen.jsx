@@ -1,11 +1,11 @@
 import { useEffect, useState } from 'react';
-import { FlatList, Pressable, StyleSheet, Text, View } from 'react-native';
+import { FlatList, Pressable, RefreshControl, StyleSheet, Text, View } from 'react-native';
 import Toast from 'react-native-toast-message';
 import { HardDrive } from 'lucide-react-native';
 import { apiErrorMessage } from '../api/client';
 import { Button } from '../components/ui/Button';
 import { EmptyState } from '../components/ui/EmptyState';
-import { PageSpinner } from '../components/ui/Spinner';
+import { CardListSkeleton } from '../components/ui/Skeleton';
 import { DeviceUsageCard } from '../components/dashboard/DeviceUsageCard';
 import { useDashboard, useRefreshDashboard } from '../hooks/useDashboard';
 import { useServers } from '../hooks/useServers';
@@ -51,7 +51,13 @@ export function DashboardScreen({ route, navigation }) {
     }
   };
 
-  if (serversLoading) return <PageSpinner />;
+  if (serversLoading) {
+    return (
+      <View style={[styles.root, { paddingHorizontal: contentPadding }]}>
+        <CardListSkeleton count={2} />
+      </View>
+    );
+  }
 
   return (
     <View style={[styles.root, { paddingHorizontal: contentPadding }]}>
@@ -106,7 +112,7 @@ export function DashboardScreen({ route, navigation }) {
 
       {server?.connected && (stats.isLoading || refresh.isPending) && (
         <View style={styles.loadingBox}>
-          <PageSpinner />
+          <CardListSkeleton count={2} />
           <Text style={styles.loadingText}>
             {refresh.isPending ? 'Scanning mounted devices under /mnt…' : 'Loading storage stats…'}
           </Text>
@@ -120,6 +126,15 @@ export function DashboardScreen({ route, navigation }) {
           numColumns={isDesktop ? 2 : 1}
           keyExtractor={(item) => item.id || item.device_path}
           contentContainerStyle={styles.list}
+          refreshControl={
+            <RefreshControl
+              refreshing={stats.isRefetching}
+              onRefresh={() => stats.refetch()}
+              tintColor={colors.primaryContainer}
+              colors={[colors.primaryContainer]}
+              progressBackgroundColor={colors.surface}
+            />
+          }
           ListEmptyComponent={
             <EmptyState
               icon={HardDrive}

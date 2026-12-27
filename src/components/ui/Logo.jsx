@@ -1,0 +1,31 @@
+import Svg, { G, Path, Rect } from 'react-native-svg';
+import { colors } from '../../theme/colors';
+
+/** FilePilot mark, same artwork as the web favicon (cloud + sync arrows). */
+export function Logo({ size = 40, rounded = true }) {
+  return (
+    <Svg width={size} height={size} viewBox="0 0 32 32" fill="none">
+      {rounded ? <Rect width="32" height="32" rx="8" fill={colors.surfaceDim} /> : null}
+      <G transform="translate(5 7)">
+        <Path
+          fill={colors.primaryContainer}
+          d="M17.5 14.5c1.24 0 2.25-1.01 2.25-2.25S18.74 10 17.5 10c-.1 0-.2.01-.3.02C16.2 8.08 14.12 6.75 11.75 6.75 9.13 6.75 6.93 8.33 6.05 10.5 5.9 10.48 5.74 10.47 5.58 10.47 4.15 10.47 3 11.62 3 13.05c0 .18.02.35.05.52C2.69 13.95 2.5 14.47 2.5 15c0 1.38 1.12 2.5 2.5 2.5h12.5c1.38 0 2.5-1.12 2.5-2.5 0-1.24-1.01-2.25-2.25-2.25z"
+        />
+        <Path
+          stroke={colors.primary}
+          strokeWidth="1.5"
+          strokeLinecap="round"
+          strokeLinejoin="round"
+          d="M17 3.5v2M17 3.5l-1.5 1.5M17 3.5l1.5 1.5"
+        />
+        <Path
+          stroke={colors.primary}
+          strokeWidth="1.5"
+          strokeLinecap="round"
+          strokeLinejoin="round"
+          d="M6 16.5v-2M6 16.5l-1.5-1.5M6 16.5l1.5-1.5"
+        />
+      </G>
+    </Svg>
+  );
+}

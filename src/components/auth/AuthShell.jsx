@@ -6,7 +6,7 @@ import {
   Text,
   View,
 } from 'react-native';
-import { Cloud } from 'lucide-react-native';
+import { Logo } from '../ui/Logo';
 import { colors } from '../../theme/colors';
 import { layout } from '../../theme/spacing';
 import { useResponsive } from '../../hooks/useResponsive';
@@ -27,7 +27,7 @@ export function AuthShell({ title, subtitle, children, footer }) {
         keyboardShouldPersistTaps="handled"
       >
         <View style={styles.brand}>
-          <Cloud size={32} color={colors.primaryContainer} />
+          <Logo size={44} />
           <Text style={styles.brandText}>FilePilot</Text>
         </View>
 

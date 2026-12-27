@@ -1,12 +1,12 @@
 import { useEffect, useState } from 'react';
-import { Alert, FlatList, Pressable, StyleSheet, Text, View } from 'react-native';
+import { Alert, FlatList, Pressable, RefreshControl, StyleSheet, Text, View } from 'react-native';
 import { Plus, Server } from 'lucide-react-native';
 import { apiErrorMessage } from '../api/client';
 import { ServerCard } from '../components/servers/ServerCard';
 import { ConnectServerModal } from '../components/servers/ConnectServerModal';
 import { Button } from '../components/ui/Button';
 import { EmptyState } from '../components/ui/EmptyState';
-import { PageSpinner } from '../components/ui/Spinner';
+import { CardListSkeleton } from '../components/ui/Skeleton';
 import { useDeleteServer, useDisconnectServer, useRenameServer, useServers } from '../hooks/useServers';
 import { useResponsive } from '../hooks/useResponsive';
 import { useUiStore } from '../store/uiStore';
@@ -19,7 +19,7 @@ export function ServersScreen({ navigation }) {
   const setPageTitle = useUiStore((s) => s.setPageTitle);
   const promptReconnect = useUiStore((s) => s.promptReconnect);
   const { contentPadding, serverColumns, isPhone } = useResponsive();
-  const { data: servers = [], isLoading, isError, error } = useServers();
+  const { data: servers = [], isLoading, isError, error, refetch, isRefetching } = useServers();
   const rename = useRenameServer();
   const disconnect = useDisconnectServer();
   const remove = useDeleteServer();
@@ -39,7 +39,13 @@ export function ServersScreen({ navigation }) {
     </Button>
   );
 
-  if (isLoading) return <PageSpinner />;
+  if (isLoading) {
+    return (
+      <View style={[styles.root, { paddingHorizontal: contentPadding }]}>
+        <CardListSkeleton count={3} />
+      </View>
+    );
+  }
 
   return (
     <View style={[styles.root, { paddingHorizontal: contentPadding }]}>
@@ -74,6 +80,15 @@ export function ServersScreen({ navigation }) {
           keyExtractor={(item) => item.id}
           columnWrapperStyle={serverColumns > 1 ? styles.row : undefined}
           contentContainerStyle={styles.list}
+          refreshControl={
+            <RefreshControl
+              refreshing={isRefetching}
+              onRefresh={refetch}
+              tintColor={colors.primaryContainer}
+              colors={[colors.primaryContainer]}
+              progressBackgroundColor={colors.surface}
+            />
+          }
           renderItem={({ item }) => {
             if (item.id === '__add__') {
               return (
