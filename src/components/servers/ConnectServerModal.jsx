@@ -5,6 +5,7 @@ import { useConnectServer } from '../../hooks/useServers';
 import { AppModal } from '../ui/AppModal';
 import { Button } from '../ui/Button';
 import { Input } from '../ui/Input';
+import { HostKeyConfirm, hostKeyErrorDetails } from './HostKeyConfirm';
 
 export function ConnectServerModal({ visible, onClose, onConnected }) {
   const connect = useConnectServer();
@@ -13,6 +14,7 @@ export function ConnectServerModal({ visible, onClose, onConnected }) {
   const [username, setUsername] = useState('');
   const [password, setPassword] = useState('');
   const [label, setLabel] = useState('');
+  const [hostKey, setHostKey] = useState(null);
 
   const reset = () => {
     setHost('');
@@ -20,9 +22,10 @@ export function ConnectServerModal({ visible, onClose, onConnected }) {
     setUsername('');
     setPassword('');
     setLabel('');
+    setHostKey(null);
   };
 
-  const onSubmit = async () => {
+  const submit = async (trust) => {
     try {
       const data = await connect.mutateAsync({
         host: host.trim(),
@@ -30,13 +33,24 @@ export function ConnectServerModal({ visible, onClose, onConnected }) {
         username: username.trim(),
         password,
         label: label.trim() || undefined,
+        ...(trust
+          ? { trustHostKey: true, hostKeyFingerprint: hostKey?.fingerprint }
+          : {}),
       });
       reset();
       onConnected(data);
     } catch (err) {
+      const details = hostKeyErrorDetails(err);
+      if (details) {
+        // Password was not sent; show fingerprint / changed-key warning.
+        setHostKey(details);
+        return;
+      }
       Alert.alert('Connection failed', apiErrorMessage(err, 'Could not connect'));
     }
   };
+
+  const onSubmit = () => submit(false);
 
   return (
     <AppModal
@@ -59,6 +73,12 @@ export function ConnectServerModal({ visible, onClose, onConnected }) {
       <Input label="Port" value={port} onChangeText={setPort} keyboardType="number-pad" />
       <Input label="Username" placeholder="debian" value={username} onChangeText={setUsername} />
       <Input label="Password" value={password} onChangeText={setPassword} secureTextEntry />
+      <HostKeyConfirm
+        fingerprint={hostKey?.fingerprint}
+        changed={hostKey?.changed}
+        loading={connect.isPending}
+        onTrust={() => submit(true)}
+      />
       <Text style={{ fontSize: 12, color: '#8b93a7' }}>
         The SSH password is used only for this session and is never stored.
       </Text>

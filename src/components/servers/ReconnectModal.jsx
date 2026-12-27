@@ -8,6 +8,7 @@ import { Button } from '../ui/Button';
 import { Input } from '../ui/Input';
 import { AppModal } from '../ui/AppModal';
 import { colors } from '../../theme/colors';
+import { HostKeyConfirm, hostKeyErrorDetails } from './HostKeyConfirm';
 
 export function ReconnectModal() {
   const reconnect = useUiStore((s) => s.reconnect);
@@ -18,21 +19,38 @@ export function ReconnectModal() {
 
   const [username, setUsername] = useState('');
   const [password, setPassword] = useState('');
+  const [hostKey, setHostKey] = useState(null);
 
   useEffect(() => {
     if (server) setUsername(server.last_username || '');
   }, [server]);
 
-  const onSubmit = async () => {
+  const submit = async (trust) => {
     try {
-      await mutation.mutateAsync({ id: reconnect.serverId, username, password });
+      await mutation.mutateAsync({
+        id: reconnect.serverId,
+        username,
+        password,
+        ...(trust
+          ? { trustHostKey: true, hostKeyFingerprint: hostKey?.fingerprint }
+          : {}),
+      });
       Toast.show({ type: 'success', text1: 'Reconnected' });
       closeReconnect();
       setPassword('');
+      setHostKey(null);
     } catch (err) {
+      const details = hostKeyErrorDetails(err);
+      if (details) {
+        // Password was not sent; show fingerprint / changed-key warning.
+        setHostKey(details);
+        return;
+      }
       Toast.show({ type: 'error', text1: apiErrorMessage(err, 'Reconnect failed') });
     }
   };
+
+  const onSubmit = () => submit(false);
 
   return (
     <AppModal
@@ -62,6 +80,12 @@ export function ReconnectModal() {
         onChangeText={setPassword}
         secureTextEntry
         autoCapitalize="none"
+      />
+      <HostKeyConfirm
+        fingerprint={hostKey?.fingerprint}
+        changed={hostKey?.changed}
+        loading={mutation.isPending}
+        onTrust={() => submit(true)}
       />
     </AppModal>
   );
