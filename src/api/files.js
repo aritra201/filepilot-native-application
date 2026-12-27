@@ -71,9 +71,9 @@ export const filesApi = {
       })
       .then(unwrap),
   async downloadUrl(serverId, path) {
-    const token = await getAccessToken();
+    // Auth travels in the Authorization header (downloadManager sets it);
+    // keep the bearer token out of the URL/logs (P2 #23).
     const params = new URLSearchParams({ path });
-    if (token) params.set('access_token', token);
     return `${API_BASE}/servers/${serverId}/files/download?${params.toString()}`;
   },
   async buildStreamUrl(serverId, path) {
@@ -84,7 +84,8 @@ export const filesApi = {
   },
   async buildStreamSource(serverId, path, name = '') {
     const token = await getAccessToken();
-    const uri = await this.buildStreamUrl(serverId, path);
+    // Header auth only for audio; token stays out of the URL (P2 #23).
+    const uri = `${API_BASE}/servers/${serverId}/files/stream?${new URLSearchParams({ path }).toString()}`;
     const ext = (name || path).split('.').pop()?.toLowerCase() || '';
     const source = {
       uri,

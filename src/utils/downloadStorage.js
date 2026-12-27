@@ -44,3 +44,10 @@ export async function clearDownloadStorage(id, name) {
     if (info.exists) await FileSystem.deleteAsync(p, { idempotent: true });
   }
 }
+
+export async function clearAllDownloadStorage() {
+  const info = await FileSystem.getInfoAsync(DOWNLOADS_DIR);
+  if (info.exists) {
+    await FileSystem.deleteAsync(DOWNLOADS_DIR, { idempotent: true });
+  }
+}

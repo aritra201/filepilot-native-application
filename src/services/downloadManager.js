@@ -4,7 +4,13 @@ import Toast from 'react-native-toast-message';
 import { filesApi } from '../api/files';
 import { getAccessToken } from '../api/client';
 import { useUiStore } from '../store/uiStore';
-import { clearPersistedDownload, persistActiveDownloads } from '../utils/downloadPersistence';
+import {
+  clearDownloadResumeState,
+  clearPersistedDownload,
+  loadDownloadResumeState,
+  persistActiveDownloads,
+  saveDownloadResumeState,
+} from '../utils/downloadPersistence';
 import { clearDownloadStorage, getDownloadLocalPath, getStoredBytes } from '../utils/downloadStorage';
 import { TransferSpeedTracker } from '../utils/transferSpeed';
 import { validateDownloadResult } from '../utils/downloadValidation';
@@ -60,6 +66,7 @@ export function cancelDownload(id) {
   runningIds.delete(id);
   if (item) clearDownloadStorage(id, item.name);
   clearPersistedDownload(id);
+  clearDownloadResumeState(id).catch(() => {});
   clearSpeedTracker(id);
   useUiStore.getState().removeDownload(id);
 }
@@ -67,7 +74,22 @@ export function cancelDownload(id) {
 export function pauseDownload(id) {
   if (!runningIds.has(id)) return;
   abortReasons.set(id, 'paused');
-  activeResumables.get(id)?.pauseAsync?.().catch(() => {});
+  const resumable = activeResumables.get(id);
+  resumable
+    ?.pauseAsync?.()
+    .then((savable) => saveDownloadResumeState(id, savable || resumable.savable?.()))
+    .catch(() => {});
+}
+
+/** P2 #14: stop every download (logout / account switch). */
+export function cancelAllDownloads() {
+  for (const id of [...activeResumables.keys()]) {
+    abortReasons.set(id, 'cancelled');
+    activeResumables.get(id)?.pauseAsync?.().catch(() => {});
+  }
+  activeResumables.clear();
+  runningIds.clear();
+  speedTrackers.clear();
 }
 
 export function startDownload({ serverId, path, name, size = 0 }) {
@@ -127,6 +149,9 @@ async function runDownload(id, serverId, path, name, size) {
   const headers = token ? { Authorization: `Bearer ${token}` } : {};
 
   try {
+    // P2 #17: restore persisted resume state instead of restarting.
+    const saved = startByte > 0 ? await loadDownloadResumeState(id) : null;
+    const resumeData = saved?.fileUri === localPath ? saved.resumeData : undefined;
     const resumable = FileSystem.createDownloadResumable(
       url,
       localPath,
@@ -134,7 +159,7 @@ async function runDownload(id, serverId, path, name, size) {
       (progress) => {
         const total = progress.totalBytesExpectedToWrite || size;
         const written = progress.totalBytesWritten || 0;
-        const displayBytes = startByte + written;
+        const displayBytes = Math.max(written, Math.min(startByte + written, size || startByte + written));
         const totalBytes = total > 0 ? startByte + total : size;
         const pct = totalBytes > 0 ? Math.min(100, Math.round((displayBytes / totalBytes) * 100)) : 0;
         const { speedBps, etaSeconds } = sampleSpeed(id, displayBytes, totalBytes);
@@ -148,7 +173,8 @@ async function runDownload(id, serverId, path, name, size) {
           localPath,
         });
         syncDownloads();
-      }
+      },
+      resumeData
     );
 
     activeResumables.set(id, resumable);

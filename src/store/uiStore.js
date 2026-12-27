@@ -21,6 +21,19 @@ export const useUiStore = create((set) => ({
   drawerOpen: false,
 
   setPageTitle: (pageTitle) => set({ pageTitle }),
+
+  /** P2 #14: wipe account-scoped UI/transfer state on logout/account switch. */
+  resetAccountState: () =>
+    set({
+      pageTitle: 'My Servers',
+      searchQuery: '',
+      reconnect: { open: false, serverId: null },
+      uploads: [],
+      downloads: [],
+      uploadTrayMinimized: false,
+      downloadTrayMinimized: false,
+      drawerOpen: false,
+    }),
   setSearchQuery: (searchQuery) => set({ searchQuery }),
   setDrawerOpen: (drawerOpen) => set({ drawerOpen }),
   promptReconnect: (serverId) => set({ reconnect: { open: true, serverId } }),

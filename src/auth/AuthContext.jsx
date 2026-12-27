@@ -1,19 +1,58 @@
-import { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
+import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
+import { useQueryClient } from '@tanstack/react-query';
+import { cancelAllDownloads } from '../services/downloadManager';
+import { cancelAllUploads } from '../services/uploadManager';
+import { useUiStore } from '../store/uiStore';
+import { clearAllPersistedDownloads } from '../utils/downloadPersistence';
+import { clearAllPersistedUploads } from '../utils/uploadPersistence';
+import { clearAllDownloadStorage } from '../utils/downloadStorage';
+import { clearAllUploadFiles } from '../utils/uploadStorage';
 import { authApi } from '../api/auth';
 import { getAccessToken, refreshAccessToken, setAccessToken, setRefreshToken } from '../api/client';
 
 const AuthContext = createContext(null);
 
 export function AuthProvider({ children }) {
+  const queryClient = useQueryClient();
+  const userIdRef = useRef(null);
   const [user, setUser] = useState(null);
   const [ready, setReady] = useState(false);
 
-  const applySession = useCallback(async (session) => {
-    if (session?.accessToken) await setAccessToken(session.accessToken);
-    if (session?.refreshToken) await setRefreshToken(session.refreshToken);
-    if (session?.user) setUser(session.user);
-    return session;
-  }, []);
+  /**
+   * P2 #14: account switching is an explicit lifecycle operation — cancel
+   * transfers/queries and wipe caches + persisted transfer data so the
+   * next account never sees the previous account's servers/files/tray.
+   */
+  const clearAccountState = useCallback(async () => {
+    cancelAllDownloads();
+    cancelAllUploads();
+    await queryClient.cancelQueries().catch(() => {});
+    queryClient.clear();
+    useUiStore.getState().resetAccountState();
+    await Promise.allSettled([
+      clearAllPersistedDownloads(),
+      clearAllPersistedUploads(),
+      clearAllDownloadStorage(),
+      clearAllUploadFiles(),
+    ]);
+  }, [queryClient]);
+
+  const applySession = useCallback(
+    async (session) => {
+      const nextUserId = session?.user?.id ?? null;
+      if (nextUserId && userIdRef.current && nextUserId !== userIdRef.current) {
+        await clearAccountState();
+      }
+      if (session?.accessToken) await setAccessToken(session.accessToken);
+      if (session?.refreshToken) await setRefreshToken(session.refreshToken);
+      if (session?.user) {
+        userIdRef.current = nextUserId;
+        setUser(session.user);
+      }
+      return session;
+    },
+    [clearAccountState]
+  );
 
   const bootstrap = useCallback(async () => {
     try {
@@ -25,6 +64,7 @@ export function AuthProvider({ children }) {
         if (!token) return;
       }
       const profile = await authApi.getUser();
+      userIdRef.current = profile?.id ?? null;
       setUser(profile);
     } catch {
       await setAccessToken(null);
@@ -60,11 +100,13 @@ export function AuthProvider({ children }) {
     try {
       await authApi.logout();
     } finally {
+      await clearAccountState();
       await setAccessToken(null);
       await setRefreshToken(null);
+      userIdRef.current = null;
       setUser(null);
     }
-  }, []);
+  }, [clearAccountState]);
 
   const value = useMemo(
     () => ({

@@ -419,6 +419,17 @@ export function cancelUpload(itemId) {
   clearUploadFile(itemId).catch(() => {});
 }
 
+/** P2 #14: stop every upload (logout / account switch). */
+export function cancelAllUploads() {
+  for (const session of sessions.values()) {
+    session.cancelled = true;
+    session.paused = true;
+    session.abortController?.abort();
+  }
+  sessions.clear();
+  speedTrackers.clear();
+}
+
 export async function startUploads(fileList, serverId, targetPath, { onSaved } = {}) {
   const files = [...fileList];
   const { addUploads } = useUiStore.getState();
@@ -429,6 +440,21 @@ export async function startUploads(fileList, serverId, targetPath, { onSaved } =
   for (const file of files) {
     const item = findPendingItem(file);
     if (!item) continue;
+
+    // P2 #26: backend chunk upload requires a positive total size; reject
+    // empty files clearly instead of leaving them stuck in the tray.
+    if (!file.size) {
+      useUiStore.getState().updateUpload(item.id, {
+        status: 'error',
+        error: 'Empty files (0 bytes) cannot be uploaded yet',
+        progress: 0,
+        speedBps: 0,
+        etaSeconds: null,
+      });
+      Toast.show({ type: 'error', text1: `${file.name} is empty (0 bytes) and cannot be uploaded` });
+      hadError = true;
+      continue;
+    }
 
     const uploadId = Crypto.randomUUID();
     const { updateUpload } = useUiStore.getState();

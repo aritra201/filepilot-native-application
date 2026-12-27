@@ -1,4 +1,4 @@
-import { useEffect, useRef } from 'react';
+import { useEffect, useMemo, useRef } from 'react';
 import { ActivityIndicator, Pressable, StyleSheet, Text, View } from 'react-native';
 import { setAudioModeAsync, useAudioPlayer, useAudioPlayerStatus } from 'expo-audio';
 import { Music2, Pause, Play } from 'lucide-react-native';
@@ -34,10 +34,26 @@ async function configureAudioSession() {
 }
 
 export function AudioPlayer({ source, uri, title, size = 0, onReady, onError }) {
-  const streamSource = source || (uri ? { uri } : null);
+  // P2 #21: stable source identity + callback refs, so parent re-renders
+  // (e.g. loading-state updates) never restart the player.
+  const sourceUri = source?.uri || uri || null;
+  const streamSource = useMemo(
+    () => source || (uri ? { uri } : null),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [sourceUri]
+  );
   const trackWidthRef = useRef(0);
   const readyNotifiedRef = useRef(false);
   const errorNotifiedRef = useRef(false);
+  const onReadyRef = useRef(onReady);
+  const onErrorRef = useRef(onError);
+  onReadyRef.current = onReady;
+  onErrorRef.current = onError;
+
+  useEffect(() => {
+    readyNotifiedRef.current = false;
+    errorNotifiedRef.current = false;
+  }, [sourceUri]);
 
   const player = useAudioPlayer(streamSource, { updateInterval: 500 });
   const status = useAudioPlayerStatus(player);
@@ -54,13 +70,13 @@ export function AudioPlayer({ source, uri, title, size = 0, onReady, onError }) 
   useEffect(() => {
     if (status.isLoaded && !readyNotifiedRef.current) {
       readyNotifiedRef.current = true;
-      onReady?.();
+      onReadyRef.current?.();
     }
     if (status.error && !errorNotifiedRef.current) {
       errorNotifiedRef.current = true;
-      onError?.('Could not play audio');
+      onErrorRef.current?.('Could not play audio');
     }
-  }, [status.isLoaded, status.error, onReady, onError]);
+  }, [status.isLoaded, status.error]);
 
   const togglePlayback = async () => {
     if (!status.isLoaded) return;

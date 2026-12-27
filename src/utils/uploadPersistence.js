@@ -44,3 +44,7 @@ export async function clearPersistedUpload(id) {
   if (!next.length) await AsyncStorage.removeItem(STORAGE_KEY);
   else await AsyncStorage.setItem(STORAGE_KEY, JSON.stringify(next));
 }
+
+export async function clearAllPersistedUploads() {
+  await AsyncStorage.removeItem(STORAGE_KEY);
+}

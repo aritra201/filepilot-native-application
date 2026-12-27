@@ -75,3 +75,11 @@ export async function clearUploadFile(id) {
   delete all[id];
   await saveMetaMap(all);
 }
+
+export async function clearAllUploadFiles() {
+  const info = await FileSystem.getInfoAsync(UPLOADS_DIR);
+  if (info.exists) {
+    await FileSystem.deleteAsync(UPLOADS_DIR, { idempotent: true });
+  }
+  await AsyncStorage.removeItem(META_KEY);
+}
