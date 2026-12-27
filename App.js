@@ -7,6 +7,7 @@ import { SafeAreaProvider } from 'react-native-safe-area-context';
 import Toast, { BaseToast, ErrorToast } from 'react-native-toast-message';
 import { AuthProvider } from './src/auth/AuthContext';
 import { RootNavigator } from './src/navigation/RootNavigator';
+import { AnimatedSplash } from './src/components/ui/AnimatedSplash';
 import { colors } from './src/theme/colors';
 
 const queryClient = new QueryClient({
@@ -58,6 +59,7 @@ export default function App() {
               <StatusBar style="light" />
             </NavigationContainer>
             <Toast config={toastConfig} position="top" topOffset={48} />
+            <AnimatedSplash />
           </AuthProvider>
         </QueryClientProvider>
       </SafeAreaProvider>
