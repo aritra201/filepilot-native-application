@@ -18,7 +18,8 @@
         "WAKE_LOCK",
         "FOREGROUND_SERVICE",
         "FOREGROUND_SERVICE_MEDIA_PLAYBACK"
-      ]
+      ],
+      "package": "com.filepilot.mobile"
     },
     "ios": {
       "supportsTablet": true,
@@ -59,6 +60,12 @@
           }
         }
       ]
-    ]
+    ],
+    "owner": "aritra007bera",
+    "extra": {
+      "eas": {
+        "projectId": "d886e80e-3dd9-4e5c-bcc3-5bf30698d404"
+      }
+    }
   }
 }
