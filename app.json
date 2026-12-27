@@ -2,6 +2,7 @@
   "expo": {
     "name": "FilePilot",
     "slug": "filepilot-mobile",
+    "owner": "aritra007bera",
     "version": "1.0.0",
     "scheme": "filepilot",
     "orientation": "portrait",
@@ -60,6 +61,11 @@
           }
         }
       ]
-    ]
+    ],
+    "extra": {
+      "eas": {
+        "projectId": "d886e80e-3dd9-4e5c-bcc3-5bf30698d404"
+      }
+    }
   }
 }
