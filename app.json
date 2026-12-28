@@ -4,10 +4,7 @@
     "slug": "filepilot-mobile",
     "owner": "aritra007bera",
     "version": "1.0.0",
-    "scheme": [
-      "filepilot",
-      "com.googleusercontent.apps.559339316097-18kq5kg0bn4d6ktjdrm42286gqkqntoa"
-    ],
+    "scheme": "filepilot",
     "orientation": "portrait",
     "icon": "./assets/icon.png",
     "userInterfaceStyle": "dark",
@@ -23,6 +20,20 @@
         "WAKE_LOCK",
         "FOREGROUND_SERVICE",
         "FOREGROUND_SERVICE_MEDIA_PLAYBACK"
+      ],
+      "intentFilters": [
+        {
+          "action": "VIEW",
+          "category": [
+            "DEFAULT",
+            "BROWSABLE"
+          ],
+          "data": [
+            {
+              "scheme": "com.googleusercontent.apps.559339316097-18kq5kg0bn4d6ktjdrm42286gqkqntoa"
+            }
+          ]
+        }
       ]
     },
     "ios": {
