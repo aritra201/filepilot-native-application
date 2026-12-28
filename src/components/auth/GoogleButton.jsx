@@ -8,7 +8,9 @@ import { colors } from '../../theme/colors';
 import { layout } from '../../theme/spacing';
 import { toast } from '../../utils/toast';
 
-const GOOGLE_CLIENT_ID = process.env.EXPO_PUBLIC_GOOGLE_CLIENT_ID;
+const GOOGLE_CLIENT_ID =
+  process.env.EXPO_PUBLIC_GOOGLE_CLIENT_ID ||
+  '559339316097-4hpph6vd63p3qfgue3rt47tsgkoa00eo.apps.googleusercontent.com';
 const GOOGLE_ANDROID_CLIENT_ID =
   process.env.EXPO_PUBLIC_GOOGLE_ANDROID_CLIENT_ID ||
   '559339316097-18kq5kg0bn4d6ktjdrm42286gqkqntoa.apps.googleusercontent.com';
