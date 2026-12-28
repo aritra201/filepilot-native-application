@@ -1,8 +1,6 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useState } from 'react';
 import { Pressable, StyleSheet, Text } from 'react-native';
 import Constants from 'expo-constants';
-import * as Google from 'expo-auth-session/providers/google';
-import * as WebBrowser from 'expo-web-browser';
 import Svg, { Path } from 'react-native-svg';
 import { useAuth } from '../../auth/AuthContext';
 import { apiErrorMessage } from '../../api/client';
@@ -10,28 +8,11 @@ import { colors } from '../../theme/colors';
 import { layout } from '../../theme/spacing';
 import { toast } from '../../utils/toast';
 
-WebBrowser.maybeCompleteAuthSession();
-
 const GOOGLE_CLIENT_ID = process.env.EXPO_PUBLIC_GOOGLE_CLIENT_ID;
 const GOOGLE_ANDROID_CLIENT_ID =
   process.env.EXPO_PUBLIC_GOOGLE_ANDROID_CLIENT_ID ||
   '559339316097-18kq5kg0bn4d6ktjdrm42286gqkqntoa.apps.googleusercontent.com';
 const GOOGLE_IOS_CLIENT_ID = process.env.EXPO_PUBLIC_GOOGLE_IOS_CLIENT_ID;
-
-function getGoogleRedirectUri() {
-  const slug = Constants.expoConfig?.slug || 'filepilot-mobile';
-  const owner = Constants.expoConfig?.owner || 'anonymous';
-
-  // Expo Go must use the Expo auth proxy URL with a Web OAuth client.
-  if (Constants.appOwnership === 'expo') {
-    return `https://auth.expo.io/@${owner}/${slug}`;
-  }
-
-  // Native builds: let the Google provider derive the redirect URI from the
-  // Android/iOS client ID (reversed client ID scheme). A custom scheme here
-  // makes Google reject the request with a 400 malformed error.
-  return undefined;
-}
 
 function GoogleIcon() {
   return (
@@ -72,42 +53,39 @@ function StyledButton({ onPress, disabled }) {
 function ConfiguredGoogleButton({ onSuccess }) {
   const { googleLogin } = useAuth();
   const [loading, setLoading] = useState(false);
-  const redirectUri = useMemo(() => getGoogleRedirectUri(), []);
 
-  const [request, response, promptAsync] = Google.useIdTokenAuthRequest({
-    webClientId: GOOGLE_CLIENT_ID,
-    androidClientId: GOOGLE_ANDROID_CLIENT_ID,
-    iosClientId: GOOGLE_IOS_CLIENT_ID,
-    redirectUri,
-  });
-
-  useEffect(() => {
-    if (response?.type !== 'success') {
-      if (response?.type === 'error') {
-        toast.error('Google sign-in was cancelled');
-      }
+  async function handlePress() {
+    if (Constants.appOwnership === 'expo') {
+      toast.error('Google sign-in needs the installed FilePilot app, not Expo Go.');
       return;
     }
-
-    const idToken = response.params?.id_token;
-    if (!idToken) {
-      toast.error('Google sign-in failed');
-      return;
-    }
-
     setLoading(true);
-    googleLogin(idToken)
-      .then(() => onSuccess?.())
-      .catch((err) => toast.error(apiErrorMessage(err, 'Google sign-in failed')))
-      .finally(() => setLoading(false));
-  }, [response, googleLogin, onSuccess]);
+    try {
+      // Lazy require: native module does not exist in Expo Go.
+      const { GoogleSignin } = require('@react-native-google-signin/google-signin');
+      GoogleSignin.configure({
+        webClientId: GOOGLE_CLIENT_ID,
+        iosClientId: GOOGLE_IOS_CLIENT_ID,
+        scopes: ['profile', 'email'],
+      });
+      await GoogleSignin.hasPlayServices({ showPlayServicesUpdateDialog: true });
+      const response = await GoogleSignin.signIn();
+      if (response?.type === 'cancelled') return;
+      const idToken = response?.data?.idToken || response?.idToken;
+      if (!idToken) {
+        toast.error('Google sign-in failed');
+        return;
+      }
+      await googleLogin(idToken);
+      onSuccess?.();
+    } catch (err) {
+      toast.error(apiErrorMessage(err, err?.message || 'Google sign-in failed'));
+    } finally {
+      setLoading(false);
+    }
+  }
 
-  return (
-    <StyledButton
-      disabled={!request || loading}
-      onPress={() => promptAsync()}
-    />
-  );
+  return <StyledButton disabled={loading} onPress={handlePress} />;
 }
 
 export function GoogleButton({ onSuccess }) {
