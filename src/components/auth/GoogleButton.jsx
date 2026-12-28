@@ -1,19 +1,13 @@
 import { useState } from 'react';
 import { Pressable, StyleSheet, Text } from 'react-native';
-import Constants from 'expo-constants';
 import Svg, { Path } from 'react-native-svg';
 import { useAuth } from '../../auth/AuthContext';
+import { getGoogleSignin } from '../../auth/googleSignIn';
 import { apiErrorMessage } from '../../api/client';
 import { colors } from '../../theme/colors';
 import { layout } from '../../theme/spacing';
 import { toast } from '../../utils/toast';
 
-const GOOGLE_CLIENT_ID =
-  '559339316097-4hpph6vd63p3qfgue3rt47tsgkoa00eo.apps.googleusercontent.com';
-const GOOGLE_ANDROID_CLIENT_ID =
-  process.env.EXPO_PUBLIC_GOOGLE_ANDROID_CLIENT_ID ||
-  '559339316097-18kq5kg0bn4d6ktjdrm42286gqkqntoa.apps.googleusercontent.com';
-const GOOGLE_IOS_CLIENT_ID = process.env.EXPO_PUBLIC_GOOGLE_IOS_CLIENT_ID;
 
 function GoogleIcon() {
   return (
@@ -56,19 +50,13 @@ function ConfiguredGoogleButton({ onSuccess }) {
   const [loading, setLoading] = useState(false);
 
   async function handlePress() {
-    if (Constants.appOwnership === 'expo') {
+    const GoogleSignin = getGoogleSignin();
+    if (!GoogleSignin) {
       toast.error('Google sign-in needs the installed FilePilot app, not Expo Go.');
       return;
     }
     setLoading(true);
     try {
-      // Lazy require: native module does not exist in Expo Go.
-      const { GoogleSignin } = require('@react-native-google-signin/google-signin');
-      GoogleSignin.configure({
-        webClientId: GOOGLE_CLIENT_ID,
-        iosClientId: GOOGLE_IOS_CLIENT_ID,
-        scopes: ['profile', 'email'],
-      });
       await GoogleSignin.hasPlayServices({ showPlayServicesUpdateDialog: true });
       const response = await GoogleSignin.signIn();
       if (response?.type === 'cancelled') return;
@@ -90,12 +78,6 @@ function ConfiguredGoogleButton({ onSuccess }) {
 }
 
 export function GoogleButton({ onSuccess }) {
-  if (!GOOGLE_CLIENT_ID) {
-    return (
-      <StyledButton onPress={() => toast.error('Google sign-in is not configured yet.')} />
-    );
-  }
-
   return <ConfiguredGoogleButton onSuccess={onSuccess} />;
 }
 

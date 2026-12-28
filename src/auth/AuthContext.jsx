@@ -9,6 +9,7 @@ import { clearAllDownloadStorage } from '../utils/downloadStorage';
 import { clearAllUploadFiles } from '../utils/uploadStorage';
 import { authApi } from '../api/auth';
 import { getAccessToken, refreshAccessToken, setAccessToken, setRefreshToken } from '../api/client';
+import { signOutGoogle } from './googleSignIn';
 
 const AuthContext = createContext(null);
 
@@ -100,6 +101,7 @@ export function AuthProvider({ children }) {
     try {
       await authApi.logout();
     } finally {
+      await signOutGoogle();
       await clearAccountState();
       await setAccessToken(null);
       await setRefreshToken(null);
