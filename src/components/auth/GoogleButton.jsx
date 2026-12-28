@@ -2,7 +2,6 @@ import { useEffect, useMemo, useState } from 'react';
 import { Pressable, StyleSheet, Text } from 'react-native';
 import Constants from 'expo-constants';
 import * as Google from 'expo-auth-session/providers/google';
-import { makeRedirectUri } from 'expo-auth-session';
 import * as WebBrowser from 'expo-web-browser';
 import Svg, { Path } from 'react-native-svg';
 import { useAuth } from '../../auth/AuthContext';
@@ -26,10 +25,10 @@ function getGoogleRedirectUri() {
     return `https://auth.expo.io/@${owner}/${slug}`;
   }
 
-  return makeRedirectUri({
-    scheme: 'filepilot',
-    path: 'oauthredirect',
-  });
+  // Native builds: let the Google provider derive the redirect URI from the
+  // Android/iOS client ID (reversed client ID scheme). A custom scheme here
+  // makes Google reject the request with a 400 malformed error.
+  return undefined;
 }
 
 function GoogleIcon() {

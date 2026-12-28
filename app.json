@@ -4,7 +4,10 @@
     "slug": "filepilot-mobile",
     "owner": "aritra007bera",
     "version": "1.0.0",
-    "scheme": "filepilot",
+    "scheme": [
+      "filepilot",
+      "com.googleusercontent.apps.559339316097-18kq5kg0bn4d6ktjdrm42286gqkqntoa"
+    ],
     "orientation": "portrait",
     "icon": "./assets/icon.png",
     "userInterfaceStyle": "dark",
