@@ -73,7 +73,6 @@ function ConfiguredGoogleButton({ onSuccess }) {
   const redirectUri = useMemo(() => getGoogleRedirectUri(), []);
 
   const [request, response, promptAsync] = Google.useIdTokenAuthRequest({
-    clientId: GOOGLE_CLIENT_ID,
     webClientId: GOOGLE_CLIENT_ID,
     androidClientId: GOOGLE_ANDROID_CLIENT_ID,
     iosClientId: GOOGLE_IOS_CLIENT_ID,
